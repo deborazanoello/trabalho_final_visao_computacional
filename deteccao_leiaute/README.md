@@ -52,3 +52,7 @@ O treino usa sozinho a GPU que houver: placa NVIDIA ou Mac com chip M1, M2 ou M3
 - A Ultralytics (YOLO e RT-DETR) tem licença AGPL: sem problema para a disciplina e a tese, mas importa se virar produto.
 - Não espelhe as páginas no aumento de dados: o texto ficaria ao contrário (já está desligado no script 2).
 - Os artigos do arXiv têm licenças variadas: use as páginas só para avaliação e não publique as imagens.
+
+## Artigo
+
+A pasta `artigo/` tem o rascunho do artigo no modelo da SBC, para subir no Overleaf. O que está em vermelho, com `\preencher{}`, é para completar com os resultados.
