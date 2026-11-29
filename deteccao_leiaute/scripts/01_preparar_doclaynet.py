@@ -1,0 +1,86 @@
+"""
+Passo 1: prepara um subconjunto da DocLayNet só com artigos científicos.
+
+Entrada: a pasta da DocLayNet descompactada (DocLayNet_core.zip), com
+  COCO/train.json, COCO/val.json, COCO/test.json e PNG/.
+Saída (em --saida):
+  coco/{train,val,test}.json   subconjunto no formato COCO (para Faster R-CNN e avaliação)
+  yolo/images/{split}/*.png     links para as imagens
+  yolo/labels/{split}/*.txt     rótulos no formato YOLO
+  yolo/data.yaml                arquivo de configuração para YOLO e RT-DETR
+
+Uso:
+  python 01_preparar_doclaynet.py --doclaynet /content/DocLayNet --saida /content/dados \
+      --categoria scientific_articles --max-train 3000 --max-val 500 --max-test 500
+"""
+import argparse, json, os, random
+from pathlib import Path
+
+
+def filtrar(coco, categoria, maximo, semente):
+    imagens = [im for im in coco["images"] if im.get("doc_category") == categoria]
+    random.Random(semente).shuffle(imagens)
+    if maximo:
+        imagens = imagens[:maximo]
+    ids = {im["id"] for im in imagens}
+    anots = [a for a in coco["annotations"] if a["image_id"] in ids]
+    return {"images": imagens, "annotations": anots, "categories": coco["categories"]}
+
+
+def para_yolo(coco, pasta_png, pasta_saida, split):
+    # A YOLO usa classes de 0 a N-1, na ordem dos ids da COCO.
+    ids_cat = sorted(c["id"] for c in coco["categories"])
+    idx = {cid: i for i, cid in enumerate(ids_cat)}
+    dir_img = pasta_saida / "images" / split
+    dir_lab = pasta_saida / "labels" / split
+    dir_img.mkdir(parents=True, exist_ok=True)
+    dir_lab.mkdir(parents=True, exist_ok=True)
+    por_imagem = {}
+    for a in coco["annotations"]:
+        por_imagem.setdefault(a["image_id"], []).append(a)
+    for im in coco["images"]:
+        origem = Path(pasta_png) / im["file_name"]
+        destino = dir_img / im["file_name"]
+        if not destino.exists():
+            os.symlink(origem.resolve(), destino)
+        w, h = im["width"], im["height"]
+        linhas = []
+        for a in por_imagem.get(im["id"], []):
+            x, y, bw, bh = a["bbox"]
+            if bw <= 1 or bh <= 1:
+                continue
+            cx, cy = (x + bw / 2) / w, (y + bh / 2) / h
+            linhas.append(f"{idx[a['category_id']]} {cx:.6f} {cy:.6f} {bw / w:.6f} {bh / h:.6f}")
+        (dir_lab / (Path(im["file_name"]).stem + ".txt")).write_text("\n".join(linhas))
+    return [c["name"] for c in sorted(coco["categories"], key=lambda c: c["id"])]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--doclaynet", required=True)
+    ap.add_argument("--saida", required=True)
+    ap.add_argument("--categoria", default="scientific_articles")
+    ap.add_argument("--max-train", type=int, default=3000)
+    ap.add_argument("--max-val", type=int, default=500)
+    ap.add_argument("--max-test", type=int, default=500)
+    ap.add_argument("--semente", type=int, default=42)
+    a = ap.parse_args()
+
+    base, saida = Path(a.doclaynet), Path(a.saida)
+    (saida / "coco").mkdir(parents=True, exist_ok=True)
+    nomes = None
+    for split, maximo in [("train", a.max_train), ("val", a.max_val), ("test", a.max_test)]:
+        coco = json.loads((base / "COCO" / f"{split}.json").read_text())
+        sub = filtrar(coco, a.categoria, maximo, a.semente)
+        (saida / "coco" / f"{split}.json").write_text(json.dumps(sub))
+        nomes = para_yolo(sub, base / "PNG", saida / "yolo", split)
+        print(f"{split}: {len(sub['images'])} páginas, {len(sub['annotations'])} caixas")
+
+    yaml = [f"path: {(saida / 'yolo').resolve()}", "train: images/train", "val: images/val",
+            "test: images/test", "names:"] + [f"  {i}: {n}" for i, n in enumerate(nomes)]
+    (saida / "yolo" / "data.yaml").write_text("\n".join(yaml) + "\n")
+    print("Classes:", nomes)
+
+
+if __name__ == "__main__":
+    main()
