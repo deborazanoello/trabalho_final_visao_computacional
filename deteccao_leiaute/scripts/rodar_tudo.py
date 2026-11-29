@@ -1,0 +1,89 @@
+# %% [markdown]
+# # Rodar o trabalho inteiro no VS Code
+# Clique em **Run Cell** em cada bloco, em ordem. É o mesmo passo a passo do caderno do Colab.
+#
+# Sobre o computador:
+# - Com placa NVIDIA ou Mac com chip M1/M2/M3, o treino usa a GPU sozinho.
+# - Só com CPU, o treino fica muito lento: deixe `PAGINAS_TREINO` pequeno e `EPOCAS` baixo,
+#   ou treine no Colab e traga a pasta `runs/` para cá para avaliar e explorar.
+
+# %%
+import os, subprocess, sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+RAIZ = AQUI.parent                                  # pasta deteccao_leiaute
+DOCLAYNET = RAIZ.parent / "dados" / "DocLayNet"     # onde você descompactou a DocLayNet
+DADOS = RAIZ.parent / "saida" / "leiaute"           # o que os scripts geram (fora do git)
+LATEX = RAIZ.parent / "saida" / "latex"
+
+PAGINAS_TREINO, PAGINAS_VAL, PAGINAS_TESTE = 300, 100, 100
+EPOCAS = 10
+
+
+def rodar(script, *args):
+    """Roda um dos scripts e mostra a saída aqui embaixo."""
+    cmd = [sys.executable, str(AQUI / script), *map(str, args)]
+    print(">", " ".join(cmd[1:]))
+    subprocess.run(cmd, check=True, cwd=RAIZ)
+
+print("DocLayNet em:", DOCLAYNET, "| existe?", DOCLAYNET.exists())
+
+# %% [markdown]
+# ## 1. Preparar o subconjunto de artigos científicos
+# Baixe a DocLayNet (DocLayNet_core.zip, em https://github.com/DS4SD/DocLayNet) e descompacte
+# em `dados/DocLayNet`, ao lado da pasta `deteccao_leiaute`.
+
+# %%
+rodar("01_preparar_doclaynet.py", "--doclaynet", DOCLAYNET, "--saida", DADOS,
+      "--max-train", PAGINAS_TREINO, "--max-val", PAGINAS_VAL, "--max-test", PAGINAS_TESTE)
+
+# %% [markdown]
+# ## 2. Entender os dados
+# Abre o `00_explorar_dados.py` com os caminhos certos. Os gráficos aparecem na janela interativa.
+
+# %%
+os.environ["ARQ_COCO"] = str(DADOS / "coco" / "train.json")
+os.environ["PASTA_IMG"] = str(DOCLAYNET / "PNG")
+exec(open(AQUI / "00_explorar_dados.py", encoding="utf-8").read())
+
+# %% [markdown]
+# ## 3. Treinar os três modelos
+
+# %%
+rodar("02_treinar_ultralytics.py", "--modelo", "yolov8s.pt", "--dados", DADOS / "yolo" / "data.yaml", "--epocas", EPOCAS)
+
+# %%
+rodar("02_treinar_ultralytics.py", "--modelo", "rtdetr-l.pt", "--dados", DADOS / "yolo" / "data.yaml",
+      "--epocas", EPOCAS, "--lote", 4)
+
+# %%
+rodar("03_treinar_faster_rcnn.py", "--coco", DADOS / "coco", "--png", DOCLAYNET / "PNG", "--epocas", max(EPOCAS // 2, 1))
+
+# %% [markdown]
+# ## 4. Comparar os modelos
+# Tire do comando os modelos que você ainda não treinou. Acrescente "--cpu" para medir o tempo sem GPU.
+
+# %%
+rodar("04_avaliar.py", "--gt", DADOS / "coco" / "test.json", "--png", DOCLAYNET / "PNG",
+      "--classes-treino", DADOS / "coco" / "train.json",
+      "--yolo", RAIZ / "runs" / "yolov8s" / "weights" / "best.pt",
+      "--rtdetr", RAIZ / "runs" / "rtdetr-l" / "weights" / "best.pt",
+      "--frcnn", RAIZ / "runs" / "faster_rcnn" / "modelo.pth")
+
+# %% [markdown]
+# ## 5. Fórmulas na linha, a partir do LaTeX
+# Precisa do LaTeX (pdflatex) e do poppler (pdftoppm) instalados.
+# Coloque o código-fonte de cada artigo em `dados/latex/<id>/` (do arXiv: https://arxiv.org/e-print/<id>).
+
+# %%
+rodar("05_rotulos_latex.py", "--artigos", RAIZ.parent / "dados" / "latex", "--saida", LATEX, "--amostra", 10)
+os.environ["ARQ_COCO"] = str(LATEX / "rotulos.json")
+os.environ["PASTA_IMG"] = str(LATEX / "paginas")
+exec(open(AQUI / "00_explorar_dados.py", encoding="utf-8").read())
+
+# %%
+for alvo in ["formula_inline", "formula_display"]:
+    rodar("04_avaliar.py", "--gt", LATEX / "rotulos.json", "--png", LATEX / "paginas",
+          "--classes-treino", DADOS / "coco" / "train.json",
+          "--yolo", RAIZ / "runs" / "yolov8s" / "weights" / "best.pt", "--mapa", f"Formula:{alvo}")

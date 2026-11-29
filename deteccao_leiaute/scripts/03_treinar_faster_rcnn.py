@@ -64,7 +64,8 @@ def main():
     ap.add_argument("--saida", default="runs/faster_rcnn")
     a = ap.parse_args()
 
-    disp = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    disp = torch.device("cuda" if torch.cuda.is_available()
+                        else "mps" if torch.backends.mps.is_available() else "cpu")
     treino = PaginasCOCO(Path(a.coco) / "train.json", a.png)
     n_classes = len(treino.rotulo)
     carregador = torch.utils.data.DataLoader(treino, batch_size=a.lote, shuffle=True,

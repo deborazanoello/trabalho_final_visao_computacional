@@ -16,9 +16,7 @@ Trabalho final de Visão Computacional (PPGInf/UFPR). O leitor de PDF da tese pr
 
 ## Como rodar
 
-**No Colab (recomendado, por causa da GPU):** abra `colab_deteccao_leiaute.ipynb` e rode as células em ordem. Ele baixa os dados, mostra os gráficos, treina, avalia e gera os rótulos do LaTeX.
-
-**No seu computador (para explorar e mexer no código):**
+**No VS Code (o jeito principal):**
 
 ```bash
 cd deteccao_leiaute
@@ -26,10 +24,13 @@ pip install -r requirements.txt
 python -m pytest           # testa os passos 1, 5 e 6 sem GPU
 ```
 
-O `00_explorar_dados.py` tem células `# %%`: no VS Code, clique em **Run Cell** em cada bloco, como nos scripts das fotos.
+Abra `scripts/rodar_tudo.py` e clique em **Run Cell** em cada bloco, em ordem, como nos scripts das fotos. Ele prepara os dados, mostra os gráficos, treina, compara e gera os rótulos do LaTeX. Os caminhos e os tamanhos (`PAGINAS_TREINO`, `EPOCAS`) ficam no topo. Para entender os dados com calma, use o `scripts/00_explorar_dados.py`, que também é dividido em células.
+
+O treino usa sozinho a GPU que houver: placa NVIDIA ou Mac com chip M1, M2 ou M3. Só com CPU, ele fica muito lento. Nesse caso, treine no Colab com `colab_deteccao_leiaute.ipynb`, que tem os mesmos passos, e traga a pasta `runs/` para o seu computador para avaliar e explorar no VS Code.
 
 | Script | O que faz | Tópicos da disciplina |
 |---|---|---|
+| `rodar_tudo.py` | Roda todos os passos em ordem, em células | |
 | `00_explorar_dados.py` | Conta as caixas por classe, mostra o tamanho delas e desenha páginas de exemplo | Entender os dados |
 | `01_preparar_doclaynet.py` | Separa os artigos científicos e converte para COCO e para YOLO | |
 | `02_treinar_ultralytics.py` | Treina YOLO e RT-DETR a partir de pesos pré-treinados | YOLO, Transformers |
