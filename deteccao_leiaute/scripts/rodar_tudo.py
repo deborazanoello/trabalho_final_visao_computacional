@@ -4,8 +4,10 @@
 #
 # Sobre o computador:
 # - Com placa NVIDIA ou Mac com chip M1/M2/M3, o treino usa a GPU sozinho.
-# - Só com CPU, o treino fica muito lento: deixe `PAGINAS_TREINO` pequeno e `EPOCAS` baixo,
-#   ou treine no Colab e traga a pasta `runs/` para cá para avaliar e explorar.
+# - Só com CPU (por exemplo, Mac com Intel), o treino fica muito lento: treine no Colab.
+#   A célula "Levar para o Mac" do caderno guarda no Drive os modelos, os arquivos COCO e as
+#   imagens de teste nas pastas que este arquivo espera. Aí pule as células 1 e 3 e rode as outras.
+# - No Mac com Intel, use Python 3.12 ou mais antigo: o PyTorch não tem versões novas para ele.
 
 # %%
 import os, subprocess, sys
