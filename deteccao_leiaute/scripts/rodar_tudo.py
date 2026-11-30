@@ -19,7 +19,8 @@ DOCLAYNET = RAIZ.parent / "dados" / "DocLayNet"     # onde você descompactou a 
 DADOS = RAIZ.parent / "saida" / "leiaute"           # o que os scripts geram (fora do git)
 LATEX = RAIZ.parent / "saida" / "latex"
 
-PAGINAS_TREINO, PAGINAS_VAL, PAGINAS_TESTE = 300, 100, 100
+TIPOS = "todas"   # ou "scientific_articles", ou vários separados por vírgula
+PAGINAS_TREINO, PAGINAS_VAL, PAGINAS_TESTE = 300, 100, 100   # 0 = todas as páginas
 EPOCAS = 10
 
 
@@ -37,7 +38,7 @@ print("DocLayNet em:", DOCLAYNET, "| existe?", DOCLAYNET.exists())
 # em `dados/DocLayNet`, ao lado da pasta `deteccao_leiaute`.
 
 # %%
-rodar("01_preparar_doclaynet.py", "--doclaynet", DOCLAYNET, "--saida", DADOS,
+rodar("01_preparar_doclaynet.py", "--doclaynet", DOCLAYNET, "--saida", DADOS, "--categoria", TIPOS,
       "--max-train", PAGINAS_TREINO, "--max-val", PAGINAS_VAL, "--max-test", PAGINAS_TESTE)
 
 # %% [markdown]

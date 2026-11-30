@@ -9,6 +9,9 @@ Saída (em --saida):
   yolo/labels/{split}/*.txt     rótulos no formato YOLO
   yolo/data.yaml                arquivo de configuração para YOLO e RT-DETR
 
+Tipos de documento (--categoria): um, vários separados por vírgula, ou "todas".
+Com vários tipos, grava também coco/test_<tipo>.json, para avaliar cada tipo à parte.
+
 Uso:
   python 01_preparar_doclaynet.py --doclaynet /content/DocLayNet --saida /content/dados \
       --categoria scientific_articles --max-train 3000 --max-val 500 --max-test 500
@@ -22,8 +25,14 @@ import argparse, json, os, random, zipfile
 from pathlib import Path
 
 
+TIPOS = ["financial_reports", "manuals", "scientific_articles", "laws_and_regulations",
+         "government_tenders", "patents"]
+
+
 def filtrar(coco, categoria, maximo, semente):
-    imagens = [im for im in coco["images"] if im.get("doc_category") == categoria]
+    """categoria: um tipo, vários separados por vírgula, ou "todas"."""
+    tipos = set(TIPOS) if categoria == "todas" else set(categoria.split(","))
+    imagens = [im for im in coco["images"] if im.get("doc_category") in tipos]
     random.Random(semente).shuffle(imagens)
     if maximo:
         imagens = imagens[:maximo]
@@ -80,7 +89,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--doclaynet", required=True)
     ap.add_argument("--saida", required=True)
-    ap.add_argument("--categoria", default="scientific_articles")
+    ap.add_argument("--categoria", default="scientific_articles",
+                    help='um tipo, vários separados por vírgula ou "todas": ' + ", ".join(TIPOS))
     ap.add_argument("--max-train", type=int, default=3000)
     ap.add_argument("--max-val", type=int, default=500)
     ap.add_argument("--max-test", type=int, default=500)
@@ -99,7 +109,18 @@ def main():
             extrair_paginas(arquivo_zip, sub["images"], base / "PNG")
         (saida / "coco" / f"{split}.json").write_text(json.dumps(sub))
         nomes = para_yolo(sub, base / "PNG", saida / "yolo", split)
-        print(f"{split}: {len(sub['images'])} páginas, {len(sub['annotations'])} caixas")
+        por_tipo = {}
+        for im in sub["images"]:
+            por_tipo[im.get("doc_category")] = por_tipo.get(im.get("doc_category"), 0) + 1
+        print(f"{split}: {len(sub['images'])} páginas, {len(sub['annotations'])} caixas  {por_tipo}")
+        # Um arquivo de teste por tipo, para avaliar cada tipo de documento separadamente.
+        if split == "test":
+            for tipo in por_tipo:
+                ims = [im for im in sub["images"] if im.get("doc_category") == tipo]
+                ids = {im["id"] for im in ims}
+                (saida / "coco" / f"test_{tipo}.json").write_text(json.dumps(
+                    {"images": ims, "annotations": [x for x in sub["annotations"] if x["image_id"] in ids],
+                     "categories": sub["categories"]}))
 
     yaml = [f"path: {(saida / 'yolo').resolve()}", "train: images/train", "val: images/val",
             "test: images/test", "names:"] + [f"  {i}: {n}" for i, n in enumerate(nomes)]

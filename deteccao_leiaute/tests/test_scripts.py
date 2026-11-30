@@ -102,3 +102,23 @@ def test_preparar_a_partir_do_zip(tmp_path):
     rodar("01_preparar_doclaynet.py", "--zip", arq, "--doclaynet", base, "--saida", tmp_path / "dados", "--max-train", 2)
     assert len(list((base / "PNG").glob("train*.png"))) == 2       # só as sorteadas
     assert len(list((tmp_path / "dados" / "yolo" / "images" / "test").glob("*.png"))) == 3
+
+
+def test_varios_tipos(tmp_path):
+    base = tmp_path / "DocLayNet"
+    (base / "COCO").mkdir(parents=True); (base / "PNG").mkdir()
+    cats = [{"id": 1, "name": "Text"}]
+    tipos = ["scientific_articles", "manuals", "patents"]
+    for split in ["train", "val", "test"]:
+        imgs = []
+        for i, tipo in enumerate(tipos):
+            nome = f"{split}{i}.png"
+            cv2.imwrite(str(base / "PNG" / nome), np.full((20, 20, 3), 255, np.uint8))
+            imgs.append({"id": i, "file_name": nome, "width": 20, "height": 20, "doc_category": tipo})
+        (base / "COCO" / f"{split}.json").write_text(json.dumps({"images": imgs, "annotations": [], "categories": cats}))
+    saida = tmp_path / "dados"
+    rodar("01_preparar_doclaynet.py", "--doclaynet", base, "--saida", saida, "--categoria", "todas")
+    assert len(json.loads((saida / "coco" / "train.json").read_text())["images"]) == 3
+    assert (saida / "coco" / "test_manuals.json").exists()
+    rodar("01_preparar_doclaynet.py", "--doclaynet", base, "--saida", tmp_path / "d2", "--categoria", "manuals,patents")
+    assert len(json.loads((tmp_path / "d2" / "coco" / "train.json").read_text())["images"]) == 2
