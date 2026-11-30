@@ -4,6 +4,8 @@ Trabalho final de Visão Computacional (PPGInf/UFPR). O leitor de PDF da tese pr
 
 ## Perguntas
 
+0. **A pergunta central:** o modelo separa o que é do documento (texto, figura, tabela, fórmula) do que é da pessoa (marca-texto, sublinhado, círculo, escrita à mão), também em páginas escaneadas?
+
 1. Qual detector encontra melhor fórmulas, tabelas e texto em páginas de artigos: Faster R-CNN, YOLO ou RT-DETR (baseado em Transformer)?
 2. Qual deles é rápido o bastante para rodar no computador ou no tablet, sem GPU?
 3. Os modelos treinados na DocLayNet encontram as fórmulas **dentro da linha**? Quanto erram nelas, comparado às fórmulas separadas do texto?
@@ -37,6 +39,8 @@ O treino usa sozinho a GPU que houver: placa NVIDIA ou Mac com chip M1, M2 ou M3
 | `03_treinar_faster_rcnn.py` | Treina o Faster R-CNN com ResNet-50 e FPN | R-CNN, ResNet |
 | `04_avaliar.py` | mAP por classe (pycocotools) e tempo por página, igual para os três | Avaliação de detectores |
 | `05_rotulos_latex.py` | Gera as caixas das fórmulas a partir do código-fonte LaTeX | |
+| `07_marcacoes_sinteticas.py` | Desenha marca-texto, sublinhados, círculos e notas à mão sobre as páginas e simula o escaneamento | Aumento de dados sintéticos |
+| `08_testar_fotos.py` | Roda o modelo em fotos ou PDFs reais e salva as páginas com as caixas (sem GPU) | Teste qualitativo |
 | `06_concordancia.py` | Concordância entre duas anotações (IoU ≥ 0,5): automática × manual, ou duas pessoas | |
 
 ## Coisas para experimentar

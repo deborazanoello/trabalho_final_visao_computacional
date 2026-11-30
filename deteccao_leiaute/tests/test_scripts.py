@@ -122,3 +122,26 @@ def test_varios_tipos(tmp_path):
     assert (saida / "coco" / "test_manuals.json").exists()
     rodar("01_preparar_doclaynet.py", "--doclaynet", base, "--saida", tmp_path / "d2", "--categoria", "manuals,patents")
     assert len(json.loads((tmp_path / "d2" / "coco" / "train.json").read_text())["images"]) == 2
+
+
+def test_marcacoes_sinteticas(tmp_path):
+    base = tmp_path / "DocLayNet"; (base / "PNG").mkdir(parents=True)
+    coco_dir = tmp_path / "coco"; coco_dir.mkdir()
+    cats = [{"id": 1, "name": "Text"}]
+    for split in ["train", "val", "test"]:
+        img = np.full((600, 600, 3), 255, np.uint8)
+        for l in range(8):
+            cv2.putText(img, "texto de exemplo na linha", (60, 80 + 30 * l), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
+        cv2.imwrite(str(base / "PNG" / f"{split}.png"), img)
+        coco = {"images": [{"id": 1, "file_name": f"{split}.png", "width": 600, "height": 600}],
+                "annotations": [{"id": 1, "image_id": 1, "category_id": 1, "bbox": [55, 60, 400, 240]}],
+                "categories": cats}
+        (coco_dir / f"{split}.json").write_text(json.dumps(coco))
+    rodar("07_marcacoes_sinteticas.py", "--coco", coco_dir, "--png", base / "PNG", "--saida", tmp_path / "m",
+          "--digitalizar", "--fontes", tmp_path / "sem_fontes", "--marcas-por-pagina", "3", "3")
+    novo = json.loads((tmp_path / "m" / "coco" / "train.json").read_text())
+    nomes = {c["id"]: c["name"] for c in novo["categories"]}
+    tipos = [nomes[a["category_id"]] for a in novo["annotations"]]
+    assert tipos.count("Text") == 1                         # a caixa original continua
+    assert sum(t in ("marca_texto", "sublinhado", "circulo") for t in tipos) == 3
+    assert "escrita_mao" in (tmp_path / "m" / "yolo" / "data.yaml").read_text()

@@ -90,3 +90,13 @@ for alvo in ["formula_inline", "formula_display"]:
     rodar("04_avaliar.py", "--gt", LATEX / "rotulos.json", "--png", LATEX / "paginas",
           "--classes-treino", DADOS / "coco" / "train.json",
           "--yolo", RAIZ / "runs" / "yolov8s" / "weights" / "best.pt", "--mapa", f"Formula:{alvo}")
+
+# %% [markdown]
+# ## 6. Testar em fotos reais (não precisa de GPU)
+# Imprima algumas páginas, marque com marca-texto, sublinhe e escreva notas à mão, fotografe com o
+# celular e ponha as fotos em `dados/fotos_marcadas/`. Também aceita um PDF exportado de app de notas.
+# As imagens com as caixas previstas ficam em `saida/teste_fotos/`.
+
+# %%
+rodar("08_testar_fotos.py", "--modelo", RAIZ / "runs" / "yolo_marcado" / "weights" / "best.pt",
+      "--fotos", RAIZ.parent / "dados" / "fotos_marcadas", "--saida", RAIZ.parent / "saida" / "teste_fotos")
