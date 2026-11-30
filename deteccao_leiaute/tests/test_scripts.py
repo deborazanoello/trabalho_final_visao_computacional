@@ -39,6 +39,9 @@ def test_preparar_doclaynet(tmp_path):
     assert len(treino["images"]) == 2
     assert all(im["doc_category"] == "scientific_articles" for im in treino["images"])
     assert len(json.loads((saida / "coco" / "test.json").read_text())["images"]) == 3
+    # Fração do treino: 50% das 3 páginas de artigos = 2 (arredondado).
+    rodar("01_preparar_doclaynet.py", "--doclaynet", base, "--saida", tmp_path / "frac", "--frac-train", 0.5)
+    assert len(json.loads((tmp_path / "frac" / "coco" / "train.json").read_text())["images"]) == 2
     rotulo = next((saida / "yolo" / "labels" / "train").glob("*.txt")).read_text().split()
     # Table é a classe 1; centro (70, 35) e tamanho (100, 50) normalizados por 200 x 100.
     assert rotulo == ["1", "0.350000", "0.350000", "0.500000", "0.500000"]

@@ -14,7 +14,8 @@ Com vários tipos, grava também coco/test_<tipo>.json, para avaliar cada tipo �
 
 Uso:
   python 01_preparar_doclaynet.py --doclaynet /content/DocLayNet --saida /content/dados \
-      --categoria scientific_articles --max-train 3000 --max-val 500 --max-test 500
+      --categoria todas --frac-train 0.05 --max-val 500
+  (--frac-train 0.05 = 5% do treino oficial; o teste oficial é usado inteiro)
 
 Sem espaço para descompactar tudo (Kaggle): passe o .zip com --zip. O script lê as
 anotações de dentro do zip e extrai para --doclaynet só as páginas sorteadas.
@@ -29,11 +30,14 @@ TIPOS = ["financial_reports", "manuals", "scientific_articles", "laws_and_regula
          "government_tenders", "patents"]
 
 
-def filtrar(coco, categoria, maximo, semente):
-    """categoria: um tipo, vários separados por vírgula, ou "todas"."""
+def filtrar(coco, categoria, maximo, semente, fracao=None):
+    """categoria: um tipo, vários separados por vírgula, ou "todas".
+    fracao: parte das páginas filtradas a manter (0.01 = 1%); tem prioridade sobre maximo."""
     tipos = set(TIPOS) if categoria == "todas" else set(categoria.split(","))
     imagens = [im for im in coco["images"] if im.get("doc_category") in tipos]
     random.Random(semente).shuffle(imagens)
+    if fracao:
+        maximo = max(1, round(fracao * len(imagens)))
     if maximo:
         imagens = imagens[:maximo]
     ids = {im["id"] for im in imagens}
@@ -93,7 +97,9 @@ def main():
                     help='um tipo, vários separados por vírgula ou "todas": ' + ", ".join(TIPOS))
     ap.add_argument("--max-train", type=int, default=3000)
     ap.add_argument("--max-val", type=int, default=500)
-    ap.add_argument("--max-test", type=int, default=500)
+    ap.add_argument("--max-test", type=int, default=0, help="0 = teste oficial completo (o padrão)")
+    ap.add_argument("--frac-train", type=float, default=None,
+                    help="fração do treino oficial, por exemplo 0.01, 0.05 ou 0.10 (tem prioridade sobre --max-train)")
     ap.add_argument("--semente", type=int, default=42)
     ap.add_argument("--zip", default=None, help="DocLayNet_core.zip, para extrair só as páginas usadas")
     a = ap.parse_args()
@@ -103,8 +109,9 @@ def main():
     nomes = None
     arquivo_zip = zipfile.ZipFile(a.zip) if a.zip else None
     for split, maximo in [("train", a.max_train), ("val", a.max_val), ("test", a.max_test)]:
+        fracao = a.frac_train if split == "train" else None
         coco = ler_coco(base, split, arquivo_zip)
-        sub = filtrar(coco, a.categoria, maximo, a.semente)
+        sub = filtrar(coco, a.categoria, maximo, a.semente, fracao)
         if arquivo_zip:
             extrair_paginas(arquivo_zip, sub["images"], base / "PNG")
         (saida / "coco" / f"{split}.json").write_text(json.dumps(sub))

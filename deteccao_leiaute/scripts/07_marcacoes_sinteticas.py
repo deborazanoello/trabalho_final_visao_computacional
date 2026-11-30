@@ -184,7 +184,7 @@ def processar(coco, pasta_png, saida_png, rng, fontes, digit, por_pagina):
     por_img = {}
     for a in coco["annotations"]:
         por_img.setdefault(a["image_id"], []).append(a)
-    anots, prox = [], 1
+    anots, prox, imagens = [], 1, []
     for im in coco["images"]:
         img = cv2.imread(str(pasta_png / im["file_name"]))
         cinza = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -204,13 +204,16 @@ def processar(coco, pasta_png, saida_png, rng, fontes, digit, por_pagina):
         if digit:
             img, bbs = digitalizar(img, [c[0] for c in caixas], rng)
             caixas = [(b, c[1]) for b, c in zip(bbs, caixas)]
-        cv2.imwrite(str(saida_png / im["file_name"]), img)
+        # JPG para caber no disco com milhares de páginas (o escaneamento já tem compressão).
+        im = dict(im, file_name=Path(im["file_name"]).stem + ".jpg")
+        imagens.append(im)
+        cv2.imwrite(str(saida_png / im["file_name"]), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
         for b, cid in caixas:
             if b[2] > 1 and b[3] > 1:
                 anots.append({"id": prox, "image_id": im["id"], "category_id": cid, "bbox": [float(v) for v in b],
                               "area": float(b[2] * b[3]), "iscrowd": 0})
                 prox += 1
-    return {"images": coco["images"], "annotations": anots, "categories": cats}
+    return {"images": imagens, "annotations": anots, "categories": cats}
 
 
 def main():

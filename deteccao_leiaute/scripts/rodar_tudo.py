@@ -20,8 +20,10 @@ DADOS = RAIZ.parent / "saida" / "leiaute"           # o que os scripts geram (fo
 LATEX = RAIZ.parent / "saida" / "latex"
 
 TIPOS = "todas"   # ou "scientific_articles", ou vários separados por vírgula
-PAGINAS_TREINO, PAGINAS_VAL, PAGINAS_TESTE = 300, 100, 100   # 0 = todas as páginas
-EPOCAS = 10
+FRACAO_TREINO = 0.01   # parte do treino oficial: 0.01 = 1%, 0.05 = 5%
+PAGINAS_VAL = 500     # o teste oficial é usado inteiro
+EPOCAS = 15
+YOLO_LIMPO = "yolo_5pct"     # nome do treino (no Kaggle: yolo_1pct, yolo_5pct...)
 
 
 def rodar(script, *args):
@@ -39,7 +41,7 @@ print("DocLayNet em:", DOCLAYNET, "| existe?", DOCLAYNET.exists())
 
 # %%
 rodar("01_preparar_doclaynet.py", "--doclaynet", DOCLAYNET, "--saida", DADOS, "--categoria", TIPOS,
-      "--max-train", PAGINAS_TREINO, "--max-val", PAGINAS_VAL, "--max-test", PAGINAS_TESTE)
+      "--frac-train", FRACAO_TREINO, "--max-val", PAGINAS_VAL)
 
 # %% [markdown]
 # ## 2. Entender os dados
@@ -54,7 +56,8 @@ exec(open(AQUI / "00_explorar_dados.py", encoding="utf-8").read())
 # ## 3. Treinar os três modelos
 
 # %%
-rodar("02_treinar_ultralytics.py", "--modelo", "yolov8s.pt", "--dados", DADOS / "yolo" / "data.yaml", "--epocas", EPOCAS)
+rodar("02_treinar_ultralytics.py", "--modelo", "yolov8s.pt", "--dados", DADOS / "yolo" / "data.yaml", "--epocas", EPOCAS,
+      "--nome", YOLO_LIMPO)
 
 # %%
 rodar("02_treinar_ultralytics.py", "--modelo", "rtdetr-l.pt", "--dados", DADOS / "yolo" / "data.yaml",
@@ -70,7 +73,7 @@ rodar("03_treinar_faster_rcnn.py", "--coco", DADOS / "coco", "--png", DOCLAYNET 
 # %%
 rodar("04_avaliar.py", "--gt", DADOS / "coco" / "test.json", "--png", DOCLAYNET / "PNG",
       "--classes-treino", DADOS / "coco" / "train.json",
-      "--yolo", RAIZ / "runs" / "yolov8s" / "weights" / "best.pt",
+      "--yolo", RAIZ / "runs" / YOLO_LIMPO / "weights" / "best.pt",
       "--rtdetr", RAIZ / "runs" / "rtdetr-l" / "weights" / "best.pt",
       "--frcnn", RAIZ / "runs" / "faster_rcnn" / "modelo.pth")
 
@@ -89,7 +92,7 @@ exec(open(AQUI / "00_explorar_dados.py", encoding="utf-8").read())
 for alvo in ["formula_inline", "formula_display"]:
     rodar("04_avaliar.py", "--gt", LATEX / "rotulos.json", "--png", LATEX / "paginas",
           "--classes-treino", DADOS / "coco" / "train.json",
-          "--yolo", RAIZ / "runs" / "yolov8s" / "weights" / "best.pt", "--mapa", f"Formula:{alvo}")
+          "--yolo", RAIZ / "runs" / YOLO_LIMPO / "weights" / "best.pt", "--mapa", f"Formula:{alvo}")
 
 # %% [markdown]
 # ## 6. Testar em fotos reais (não precisa de GPU)
