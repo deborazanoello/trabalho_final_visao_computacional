@@ -109,6 +109,9 @@ def main():
     for nome, caminho in [("YOLO", a.yolo), ("RT-DETR", a.rtdetr), ("Faster R-CNN", a.frcnn)]:
         if not caminho:
             continue
+        if not Path(caminho).exists():
+            print(f"{nome}: {caminho} não existe (ainda não treinado?), pulando")
+            continue
         print(f"\n=== {nome} ===")
         if nome == "Faster R-CNN":
             prev, tempos = prever_frcnn(caminho, imagens, a.png, nomes, a.cpu)
