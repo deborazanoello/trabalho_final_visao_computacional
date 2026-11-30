@@ -84,3 +84,21 @@ def test_concordancia_identica(tmp_path):
     arq = tmp_path / "a.json"; arq.write_text(json.dumps(coco))
     saida = rodar("06_concordancia.py", "--a", arq, "--b", arq)
     assert "1.000" in saida
+
+
+def test_preparar_a_partir_do_zip(tmp_path):
+    import zipfile
+    cats = [{"id": 1, "name": "Table"}]
+    arq = tmp_path / "DocLayNet_core.zip"
+    _, png = cv2.imencode(".png", np.full((50, 50, 3), 255, np.uint8))
+    with zipfile.ZipFile(arq, "w") as z:
+        for split in ["train", "val", "test"]:
+            imgs = [{"id": i, "file_name": f"{split}{i}.png", "width": 50, "height": 50,
+                     "doc_category": "scientific_articles"} for i in range(3)]
+            z.writestr(f"COCO/{split}.json", json.dumps({"images": imgs, "annotations": [], "categories": cats}))
+            for im in imgs:
+                z.writestr(f"PNG/{im['file_name']}", png.tobytes())
+    base = tmp_path / "DocLayNet"
+    rodar("01_preparar_doclaynet.py", "--zip", arq, "--doclaynet", base, "--saida", tmp_path / "dados", "--max-train", 2)
+    assert len(list((base / "PNG").glob("train*.png"))) == 2       # só as sorteadas
+    assert len(list((tmp_path / "dados" / "yolo" / "images" / "test").glob("*.png"))) == 3

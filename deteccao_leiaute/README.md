@@ -26,7 +26,7 @@ python -m pytest           # testa os passos 1, 5 e 6 sem GPU
 
 Abra `scripts/rodar_tudo.py` e clique em **Run Cell** em cada bloco, em ordem, como nos scripts das fotos. Ele prepara os dados, mostra os gráficos, treina, compara e gera os rótulos do LaTeX. Os caminhos e os tamanhos (`PAGINAS_TREINO`, `EPOCAS`) ficam no topo. Para entender os dados com calma, use o `scripts/00_explorar_dados.py`, que também é dividido em células.
 
-O treino usa sozinho a GPU que houver: placa NVIDIA ou Mac com chip M1, M2 ou M3. Só com CPU, ele fica muito lento. Nesse caso, treine no Colab com `colab_deteccao_leiaute.ipynb`, que tem os mesmos passos, e traga a pasta `runs/` para o seu computador para avaliar e explorar no VS Code.
+O treino usa sozinho a GPU que houver: placa NVIDIA ou Mac com chip M1, M2 ou M3. Só com CPU (como num Mac com Intel), ele fica muito lento. Nesse caso, treine no **Kaggle** com `kaggle_deteccao_leiaute.ipynb`: no Kaggle, **Create → New Notebook → File → Import Notebook** e escolha esse arquivo (ou cole o link dele no GitHub). Ele tem os mesmos passos, célula por célula, e no fim gera `para_o_mac.zip`, que você descompacta na pasta do projeto para continuar no VS Code. O `colab_deteccao_leiaute.ipynb` faz o mesmo no Colab.
 
 | Script | O que faz | Tópicos da disciplina |
 |---|---|---|

@@ -12,8 +12,13 @@ Saída (em --saida):
 Uso:
   python 01_preparar_doclaynet.py --doclaynet /content/DocLayNet --saida /content/dados \
       --categoria scientific_articles --max-train 3000 --max-val 500 --max-test 500
+
+Sem espaço para descompactar tudo (Kaggle): passe o .zip com --zip. O script lê as
+anotações de dentro do zip e extrai para --doclaynet só as páginas sorteadas.
+  python 01_preparar_doclaynet.py --zip /kaggle/tmp/DocLayNet_core.zip \
+      --doclaynet /kaggle/tmp/DocLayNet --saida /kaggle/working/dados
 """
-import argparse, json, os, random
+import argparse, json, os, random, zipfile
 from pathlib import Path
 
 
@@ -25,6 +30,22 @@ def filtrar(coco, categoria, maximo, semente):
     ids = {im["id"] for im in imagens}
     anots = [a for a in coco["annotations"] if a["image_id"] in ids]
     return {"images": imagens, "annotations": anots, "categories": coco["categories"]}
+
+
+def ler_coco(base, split, arquivo_zip):
+    if not arquivo_zip:
+        return json.loads((base / "COCO" / f"{split}.json").read_text())
+    nome = next(n for n in arquivo_zip.namelist() if n.endswith(f"COCO/{split}.json"))
+    return json.loads(arquivo_zip.read(nome))
+
+
+def extrair_paginas(arquivo_zip, imagens, pasta_png):
+    pasta_png.mkdir(parents=True, exist_ok=True)
+    nomes = {Path(n).name: n for n in arquivo_zip.namelist() if "/PNG/" in "/" + n and n.endswith(".png")}
+    for im in imagens:
+        destino = pasta_png / im["file_name"]
+        if not destino.exists():
+            destino.write_bytes(arquivo_zip.read(nomes[im["file_name"]]))
 
 
 def para_yolo(coco, pasta_png, pasta_saida, split):
@@ -64,14 +85,18 @@ def main():
     ap.add_argument("--max-val", type=int, default=500)
     ap.add_argument("--max-test", type=int, default=500)
     ap.add_argument("--semente", type=int, default=42)
+    ap.add_argument("--zip", default=None, help="DocLayNet_core.zip, para extrair só as páginas usadas")
     a = ap.parse_args()
 
     base, saida = Path(a.doclaynet), Path(a.saida)
     (saida / "coco").mkdir(parents=True, exist_ok=True)
     nomes = None
+    arquivo_zip = zipfile.ZipFile(a.zip) if a.zip else None
     for split, maximo in [("train", a.max_train), ("val", a.max_val), ("test", a.max_test)]:
-        coco = json.loads((base / "COCO" / f"{split}.json").read_text())
+        coco = ler_coco(base, split, arquivo_zip)
         sub = filtrar(coco, a.categoria, maximo, a.semente)
+        if arquivo_zip:
+            extrair_paginas(arquivo_zip, sub["images"], base / "PNG")
         (saida / "coco" / f"{split}.json").write_text(json.dumps(sub))
         nomes = para_yolo(sub, base / "PNG", saida / "yolo", split)
         print(f"{split}: {len(sub['images'])} páginas, {len(sub['annotations'])} caixas")
