@@ -13,3 +13,9 @@ venv/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Treinos e resultados do trabalho de leiaute
+deteccao_leiaute/runs/
+deteccao_leiaute/resultados.json
+*.pt
+*.pth
