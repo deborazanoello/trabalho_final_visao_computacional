@@ -16,8 +16,10 @@ Condições (todas testadas nas MESMAS figuras reais de teste):
 
 Uso (depois dos passos 10 e 13):
   python 16_classificar_figuras.py --figuras bases_reais/aclfig --sint dados_graficos \\
-      --fracoes 0.1 0.25 0.5 1.0 --n-sint 200 --epocas 10
-Saída: resultados_classificacao.json, curva_classificacao.png e confusao_<condição>.png
+      --fracoes 0.1 0.25 0.5 1.0 --n-sint 200 --epocas 10 --sementes 0 1 2
+Retomar: cada condição terminada fica salva em resultados_classificacao.json; rodar de novo pula o
+que já foi feito.
+Saída: resultados_classificacao.json, resumo_classificacao.csv, curva_classificacao.png e confusao_*.png
 """
 import argparse, json, random
 from pathlib import Path
@@ -105,7 +107,7 @@ def dispositivo():
 
 
 def treinar(treino, val, classes, a, disp):
-    modelo = resnet18(weights=ResNet18_Weights.DEFAULT)      # começa do ImageNet
+    modelo = resnet18(weights=None if a.sem_pre_treino else ResNet18_Weights.DEFAULT)   # começa do ImageNet
     modelo.fc = nn.Linear(modelo.fc.in_features, len(classes))
     modelo.to(disp)
     opt = torch.optim.AdamW(modelo.parameters(), lr=a.lr, weight_decay=1e-4)
@@ -177,12 +179,20 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--min-por-classe", type=int, default=10, help="classes menores que isso ficam de fora")
-    ap.add_argument("--semente", type=int, default=0)
+    ap.add_argument("--semente", type=int, default=0, help="fixa a divisão treino/validação/teste")
+    ap.add_argument("--sementes", type=int, nargs="+", default=[0], help="repetições do treino (para o artigo: 0 1 2)")
+    ap.add_argument("--sem-pre-treino", action="store_true", help="começa do zero (só para testar sem internet)")
     a = ap.parse_args()
     torch.manual_seed(a.semente)
     disp = dispositivo()
 
     itens = listar_reais(Path(a.figuras))
+    if not itens:
+        raise SystemExit(f"Nenhuma imagem em {a.figuras}. Rode o passo 13 e confira a listagem.")
+    # Se a base tem pastas train/val/test, usa só o que está dentro delas: evita contar como
+    # "classe" alguma pasta solta com cópias de todas as figuras.
+    if any(s is not None for _, _, s in itens):
+        itens = [x for x in itens if x[2] is not None]
     contagem = {}
     for _, c, _ in itens:
         contagem[c] = contagem.get(c, 0) + 1
@@ -197,14 +207,19 @@ def main():
     print(f"{len(classes)} classes: {contagem}")
     print(f"treino {len(treino)}, validação {len(val)}, teste {len(teste)} figuras reais")
 
-    sint = listar_sinteticos(a.sint, classes, a.n_sint, a.semente)
-    graficos = sorted({c for _, c, _ in sint})
-    idx_graficos = [classes.index(c) for c in graficos]
-    teste_graficos = [x for x in teste if x[1] in graficos]
-    print(f"{len(sint)} gráficos sintéticos para as classes {graficos}")
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
 
-    res, rng = {"classes": classes, "classes_graficos": graficos}, random.Random(a.semente)
-    rng.shuffle(treino)
+    arq_res = Path("resultados_classificacao.json")
+    res = json.loads(arq_res.read_text()) if arq_res.exists() else {}
+    if res.get("classes") not in (None, classes):
+        raise SystemExit("resultados_classificacao.json é de outra base/classes; apague-o ou rode em outra pasta.")
+    res["classes"] = classes
+
+    def salvar(cond, sem, r):
+        res.setdefault(cond, {})[str(sem)] = r
+        arq_res.write_text(json.dumps(res, indent=2, ensure_ascii=False))
 
     def avaliar(modelo, nome):
         y, p = prever(modelo, teste, classes, a, disp)
@@ -215,43 +230,74 @@ def main():
               f"acurácia nos gráficos {r['so_graficos']['acuracia']:.3f}")
         return r
 
-    # só sintético: só sabe os quatro tipos; avaliado só nas figuras reais desses tipos
-    print("Treinando só com sintéticos ...")
-    val_graf = [x for x in val if x[1] in graficos] or sint[:50]
-    m = treinar(sint, val_graf, classes, a, disp)
-    y, p = prever(m, teste_graficos, classes, a, disp, so_classes=idx_graficos)
-    res["so_sintetico"] = {"so_graficos": metricas(y, p, len(classes))}
-    print(f"  só sintético: acurácia nos gráficos reais {res['so_sintetico']['so_graficos']['acuracia']:.3f}")
+    # O teste é sempre o mesmo (--semente fixa a divisão). Cada semente de --sementes muda quais
+    # figuras reais entram em cada fração, quais sintéticos são sorteados e a inicialização do treino.
+    for sem in a.sementes:
+        print(f"\n########## semente {sem}")
+        torch.manual_seed(sem)
+        sint = listar_sinteticos(a.sint, classes, a.n_sint, sem)
+        graficos = sorted({c for _, c, _ in sint})
+        res["classes_graficos"] = graficos
+        idx_graficos = [classes.index(c) for c in graficos]
+        teste_graficos = [x for x in teste if x[1] in graficos]
+        embaralhado = list(treino); random.Random(sem).shuffle(embaralhado)
 
-    for f in a.fracoes:
-        # frações encaixadas por classe: os 10% estão dentro dos 25%, e todas as classes aparecem
-        escolhidas = []
-        for c in classes:
-            da_classe = [x for x in treino if x[1] == c]
-            escolhidas += da_classe[:max(1, round(len(da_classe) * f))]
-        print(f"Fração {f}: {len(escolhidas)} figuras reais")
-        res[f"real_{f}"] = avaliar(treinar(escolhidas, val, classes, a, disp), f"real {f}")
-        res[f"real_{f}_mais_sint"] = avaliar(treinar(escolhidas + sint, val, classes, a, disp), f"real {f} + sintético")
-        res[f"real_{f}"]["n_reais"] = res[f"real_{f}_mais_sint"]["n_reais"] = len(escolhidas)
-        Path("resultados_classificacao.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
+        if str(sem) not in res.get("so_sintetico", {}):
+            # só sintético: só sabe os quatro tipos; avaliado só nas figuras reais desses tipos
+            print(f"Treinando só com {len(sint)} sintéticos ...")
+            val_graf = [x for x in val if x[1] in graficos] or sint[:50]
+            m = treinar(sint, val_graf, classes, a, disp)
+            y, p = prever(m, teste_graficos, classes, a, disp, so_classes=idx_graficos)
+            salvar("so_sintetico", sem, {"so_graficos": metricas(y, p, len(classes))})
+            print(f"  só sintético: acurácia nos gráficos reais {res['so_sintetico'][str(sem)]['so_graficos']['acuracia']:.3f}")
 
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+        for f in a.fracoes:
+            # frações encaixadas por classe: os 10% estão dentro dos 25%, e todas as classes aparecem
+            escolhidas = []
+            for c in classes:
+                da_classe = [x for x in embaralhado if x[1] == c]
+                escolhidas += da_classe[:max(1, round(len(da_classe) * f))]
+            for cond, dados, nome in ((f"real_{f}", escolhidas, f"real {f}"),
+                                      (f"real_{f}_mais_sint", escolhidas + sint, f"real {f} + sintético")):
+                if str(sem) in res.get(cond, {}):
+                    continue
+                print(f"{nome}: {len(escolhidas)} figuras reais")
+                r = avaliar(treinar(dados, val, classes, a, disp), nome)
+                r["n_reais"] = len(escolhidas)
+                salvar(cond, sem, r)
+
+    def media_dp(valores):
+        v = np.array([x for x in valores if x == x], float)
+        return (float(v.mean()), float(v.std(ddof=1)) if v.size > 1 else 0.0) if v.size else (float("nan"), float("nan"))
+
+    linhas = ["condicao,n_sementes,medida,media,desvio"]
+    for cond in [k for k in res if k not in ("classes", "classes_graficos")]:
+        for grupo in ("todas", "so_graficos"):
+            for medida in ("acuracia", "f1_macro"):
+                vals = [r[grupo][medida] for r in res[cond].values() if grupo in r]
+                if vals:
+                    mu, dp = media_dp(vals)
+                    linhas.append(f"{cond},{len(vals)},{grupo}_{medida},{mu:.4f},{dp:.4f}")
+    Path("resumo_classificacao.csv").write_text("\n".join(linhas) + "\n")
+
     fig, eixos = plt.subplots(1, 2, figsize=(11, 4))
     for chave, rotulo in (("", "só real"), ("_mais_sint", "real + sintético")):
-        xs = [res[f"real_{f}"]["n_reais"] for f in a.fracoes]
-        eixos[0].plot(xs, [res[f"real_{f}{chave}"]["todas"]["f1_macro"] for f in a.fracoes], "o-", label=rotulo)
-        eixos[1].plot(xs, [res[f"real_{f}{chave}"]["so_graficos"]["acuracia"] for f in a.fracoes], "o-", label=rotulo)
-    eixos[1].axhline(res["so_sintetico"]["so_graficos"]["acuracia"], ls="--", c="gray", label="só sintético")
-    eixos[0].set_title("Todos os tipos de figura (F1 macro)")
+        xs = [np.mean([r["n_reais"] for r in res[f"real_{f}"].values()]) for f in a.fracoes]
+        for e, grupo, medida in ((eixos[0], "todas", "f1_macro"), (eixos[1], "so_graficos", "acuracia")):
+            md = [media_dp([r[grupo][medida] for r in res[f"real_{f}{chave}"].values()]) for f in a.fracoes]
+            e.errorbar(xs, [m for m, _ in md], yerr=[d for _, d in md], fmt="o-", capsize=3, label=rotulo)
+    mu, dp = media_dp([r["so_graficos"]["acuracia"] for r in res["so_sintetico"].values()])
+    eixos[1].axhline(mu, ls="--", c="gray", label="só sintético"); eixos[1].axhspan(mu - dp, mu + dp, color="gray", alpha=.15)
+    eixos[0].set_title("Todos os tipos de figura (F1 macro, média ± desvio)")
     eixos[1].set_title("Só os gráficos que o gerador faz (acurácia)")
     for e in eixos:
         e.set_xlabel("figuras reais no treino"); e.grid(alpha=.3); e.legend()
     plt.savefig("curva_classificacao.png", dpi=150, bbox_inches="tight")
+    # matriz de confusão somada entre as sementes, com todas as figuras reais
     for chave in (f"real_{a.fracoes[-1]}", f"real_{a.fracoes[-1]}_mais_sint"):
-        desenhar_confusao(res[chave]["todas"]["confusao"], classes, f"confusao_{chave}.png", chave)
-    print("Resultados em resultados_classificacao.json, curva_classificacao.png e confusao_*.png")
+        soma = np.sum([r["todas"]["confusao"] for r in res[chave].values()], axis=0)
+        desenhar_confusao(soma, classes, f"confusao_{chave}.png", chave)
+    print("Resultados em resultados_classificacao.json, resumo_classificacao.csv, curva_classificacao.png e confusao_*.png")
 
 
 if __name__ == "__main__":

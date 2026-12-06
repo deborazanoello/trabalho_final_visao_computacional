@@ -10,3 +10,5 @@ pyyaml
 pytesseract
 matplotlib
 huggingface_hub
+pdfplumber
+datasets

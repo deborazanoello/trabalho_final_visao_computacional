@@ -123,8 +123,8 @@ for nivel in ["sem_defeito", "sombra_leve", "sombra_forte", "corte_10", "corte_3
 # ## B6. Dados reais: baixar as bases (precisa de HF_TOKEN; veja o topo de 13_baixar_bases.py)
 
 # %%
-rodar("13_baixar_bases.py", "--base", "pmc", "aclfig", "--saida", RAIZ / "bases_reais")
-rodar("14_converter_pmc.py", "--pmc", RAIZ / "bases_reais" / "pmc", "--saida", RAIZ / "dados_pmc")
+rodar("13_baixar_bases.py", "--base", "aclfig", "--saida", RAIZ / "bases_reais")
+rodar("14_converter_pmc.py", "--hf", "Pengyu965/ChartDete-PMC2022", "--saida", RAIZ / "dados_pmc")
 
 # %% [markdown]
 # ## B7. [GPU] Só real, só sintético ou os dois (partes dos gráficos, teste real)
@@ -132,14 +132,31 @@ rodar("14_converter_pmc.py", "--pmc", RAIZ / "bases_reais" / "pmc", "--saida", R
 # %%
 rodar("15_real_vs_sintetico.py", "--sint", GRAF, "--real", RAIZ / "dados_pmc",
       "--modelo-sintetico", RAIZ / "runs" / YOLO_GRAFICOS / "weights" / "best.pt",
-      "--n-real", 50, 100, 200, 500, 0, "--epocas", EPOCAS)
+      "--n-real", 50, 100, 200, 500, 0, "--sementes", 0, 1, 2, "--epocas", EPOCAS)   # retoma se parar
 
 # %% [markdown]
 # ## B8. [GPU] Que tipo de figura é? (ACL-Fig, 19 tipos, com e sem gráficos sintéticos)
 
 # %%
 rodar("16_classificar_figuras.py", "--figuras", RAIZ / "bases_reais" / "aclfig", "--sint", GRAF,
-      "--fracoes", 0.1, 0.25, 0.5, 1.0, "--n-sint", 200, "--epocas", 10)
+      "--fracoes", 0.1, 0.25, 0.5, 1.0, "--n-sint", 200, "--epocas", 10, "--sementes", 0, 1, 2)
+
+# %% [markdown]
+# ## B9. Gráficos de artigos de computação (só teste; a busca no arXiv precisa de internet)
+
+# %%
+rodar("17_graficos_arxiv.py", "--busca", "cat:cs.LG", "--n-artigos", 40, "--saida", RAIZ / "graficos_arxiv")
+rodar("04_avaliar.py", "--gt", RAIZ / "graficos_arxiv" / "coco" / "test.json", "--png", RAIZ / "graficos_arxiv" / "png",
+      "--classes-treino", GRAF / "coco" / "train.json",
+      "--yolo", RAIZ / "runs" / YOLO_GRAFICOS / "weights" / "best.pt", "--img", 640)
+
+# %% [markdown]
+# ## B10. [GPU] Outro gerador sintético: PlotQA (depois de terça; download grande, rode no Kaggle)
+
+# %%
+rodar("18_converter_plotqa.py", "--saida", RAIZ / "dados_plotqa", "--n", 3000)
+rodar("15_real_vs_sintetico.py", "--sint", RAIZ / "dados_plotqa", "--real", RAIZ / "dados_pmc",
+      "--n-real", 50, 200, 0, "--sementes", 0, 1, 2, "--epocas", EPOCAS)
 
 # %% [markdown]
 # # Extras (opcionais)

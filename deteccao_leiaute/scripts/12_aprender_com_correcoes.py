@@ -110,7 +110,7 @@ def main():
             nome = f"correcoes_{estrategia}_{orc}"
             yaml = montar_dados(Path("dados_correcoes") / nome, coco_pool, escolhidas, validacao, a.png)
             modelo = YOLO(a.modelo_inicial)          # sempre a partir do modelo inicial, com tudo o que já foi corrigido
-            modelo.train(data=str(yaml), epochs=a.epocas, imgsz=a.img, batch=8, project="runs", name=nome,
+            modelo.train(data=str(yaml), epochs=a.epocas, imgsz=a.img, batch=8, project=str(Path("runs").resolve()), name=nome,
                          exist_ok=True, fliplr=0.0, mosaic=0.0, seed=a.semente, verbose=False)
             modelo_atual = f"runs/{nome}/weights/best.pt"
             r = avaliar_modelo(modelo_atual, a.coco_teste, a.png, a.img)

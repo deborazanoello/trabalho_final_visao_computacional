@@ -86,6 +86,7 @@ def main():
     a = ap.parse_args()
     from huggingface_hub import snapshot_download
     token = pegar_token()
+    falhas = []
     if token is None:
         print("Aviso: sem HF_TOKEN. A ACL-Fig não vai baixar (veja as instruções no topo do arquivo).")
     for base in a.base:
@@ -96,9 +97,12 @@ def main():
         except Exception as e:
             print(f"  Não consegui baixar {base}: {e}")
             print("  Confira se aceitou as condições na página da base e se o token está certo.")
+            falhas.append(base)
             continue
         extrair_compactados(pasta)
         resumir(pasta)
+    if falhas:
+        raise SystemExit(f"Não consegui baixar: {', '.join(falhas)}")
 
 
 if __name__ == "__main__":

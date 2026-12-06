@@ -52,7 +52,11 @@ def juntar_lote(lote):
 
 
 def criar_modelo(n_classes):
-    modelo = fasterrcnn_resnet50_fpn_v2(weights=FasterRCNN_ResNet50_FPN_V2_Weights.DEFAULT)
+    import os
+    if os.environ.get("SEM_PRE_TREINO"):      # só para testar o código sem internet
+        modelo = fasterrcnn_resnet50_fpn_v2(weights=None, weights_backbone=None)
+    else:
+        modelo = fasterrcnn_resnet50_fpn_v2(weights=FasterRCNN_ResNet50_FPN_V2_Weights.DEFAULT)
     entrada = modelo.roi_heads.box_predictor.cls_score.in_features
     modelo.roi_heads.box_predictor = FastRCNNPredictor(entrada, n_classes + 1)
     # Páginas têm muitas caixas (linhas de lista, parágrafos): aumenta o limite de detecções.

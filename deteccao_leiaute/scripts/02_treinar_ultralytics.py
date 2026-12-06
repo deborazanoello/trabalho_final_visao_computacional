@@ -10,6 +10,7 @@ Atenção: a Ultralytics usa licença AGPL. Para a disciplina e a tese não há 
 para um produto, avalie outra implementação.
 """
 import argparse
+from pathlib import Path
 from ultralytics import YOLO, RTDETR
 
 
@@ -37,7 +38,7 @@ def main():
     modelo = Classe(a.modelo)
     nome = a.nome or a.modelo.replace(".pt", "")
     modelo.train(data=a.dados, epochs=a.epocas, imgsz=a.img, batch=a.lote,
-                 project="runs", name=nome, exist_ok=True, device=a.dispositivo or escolher_dispositivo(),
+                 project=str(Path("runs").resolve()), name=nome, exist_ok=True, device=a.dispositivo or escolher_dispositivo(),
                  # Páginas não devem ser espelhadas: o texto ficaria ao contrário.
                  fliplr=0.0, mosaic=0.0,
                  seed=0)   # mesma semente: quem rodar de novo obtém o mesmo resultado

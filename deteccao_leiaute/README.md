@@ -54,6 +54,9 @@ Abra `scripts/rodar_tudo.py` e clique em **Run Cell** em cada bloco. As células
 | `14_converter_pmc.py` | Converte as 18 classes da base real de gráficos para as classes do gerador | Preparação de dados |
 | `15_real_vs_sintetico.py` | Partes dos gráficos: só sintético, só real e sintético + real, testados nos gráficos reais | Sim-to-real, transferência |
 | `16_classificar_figuras.py` | Que tipo de figura é (19 tipos, ResNet-18), com e sem gráficos sintéticos | Classificação, transferência |
+| `17_graficos_arxiv.py` | Gráficos reais de artigos de computação (arXiv), com caixas extraídas do PDF vetorial, para teste fora do domínio | Generalização, rotulagem automática |
+| `18_converter_plotqa.py` | Amostra do PlotQA (outro gerador sintético) nas classes do gerador, para comparar geradores no passo 15 | Dados sintéticos, transferência |
+| `19_segmentar_graficos.py` | Segmentação ponto a ponto dos gráficos (dados, texto, estrutura) com U-Net e SegNet, máscaras geradas pelo próprio gerador | Segmentação semântica |
 | `06_concordancia.py` | Concordância entre duas anotações (IoU ≥ 0,5): automática × manual, ou duas pessoas | |
 
 ## Coisas para experimentar
@@ -73,3 +76,8 @@ Abra `scripts/rodar_tudo.py` e clique em **Run Cell** em cada bloco. As células
 ## Artigo
 
 A pasta `artigo/` tem o rascunho do artigo no modelo da SBC, para subir no Overleaf. O que está em vermelho, com `\preencher{}`, é para completar com os resultados.
+
+
+## Rodada da noite
+
+`kaggle_noite.ipynb` roda só o plano da apresentação, na ordem de prioridade, sem parar quando um passo falha. Primeiro com `MODO_TESTE = True` (20 a 30 minutos) e, se o resumo estiver todo ok, com `MODO_TESTE = False` em **Save & Run All (Commit)**.
