@@ -1,4 +1,8 @@
-# Da foto da página ao termo difícil
+# Trabalho final de Visão Computacional
+
+> **O trabalho final agora é a detecção de fórmulas e tabelas em artigos científicos, na pasta [`deteccao_leiaute/`](deteccao_leiaute/).** O trabalho com as fotos de livros, abaixo, foi mantido como referência.
+
+## Da foto da página ao termo difícil
 
 Trabalho final de Visão Computacional (PPGInf/UFPR). Fotos de celular de páginas de livros impressos são corrigidas, a página é reconhecida e endireitada, o texto é extraído e os termos que o leitor tende a pesquisar viram candidatos à ajuda do assistente de leitura da tese.
 

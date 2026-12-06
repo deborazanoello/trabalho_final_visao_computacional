@@ -1,0 +1,159 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{amssymb}
+\usepackage[hyphens]{url}
+
+% Coluna de largura fixa com texto alinhado à esquerda
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Marca em vermelho o que ainda precisa ser preenchido com os resultados
+\newcommand{\preencher}[1]{\textcolor{red}{[#1]}}
+
+\sloppy
+
+\title{Detecção de Fórmulas e Tabelas em Artigos Científicos:\\ uma Comparação entre Faster R-CNN, YOLO e RT-DETR\\ com Rótulos Gerados a partir do LaTeX}
+
+\author{Débora Zanoello}
+
+\address{Programa de Pós-Graduação em Informática (PPGInf)\\
+  Universidade Federal do Paraná (UFPR), Curitiba, PR, Brasil
+  \email{deborazanoello@gmail.com}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Reading assistants for scientific papers must know whether a reader clicked on a word of the running text or on a formula, a table or a heading. This paper compares three object detectors, Faster R-CNN, YOLO and RT-DETR, on the scientific articles of the DocLayNet dataset, with emphasis on formulas and tables, and measures their inference time without a GPU. Because public datasets rarely annotate formulas inside text lines, we also generate their bounding boxes automatically from the LaTeX source of arXiv papers, by compiling each paper twice, once with formulas in colour, and comparing the rendered pages. \preencher{Main results: best model, mAP for formulas and tables, time per page, and how much the models miss inline formulas.}
+\end{abstract}
+
+\begin{resumo}
+Assistentes de leitura de artigos científicos precisam saber se o leitor clicou em uma palavra do texto ou em uma fórmula, uma tabela ou um título. Este trabalho compara três detectores de objetos, Faster R-CNN, YOLO e RT-DETR, nos artigos científicos da base DocLayNet, com ênfase em fórmulas e tabelas, e mede o tempo de inferência sem GPU. Como as bases públicas raramente anotam as fórmulas dentro da linha de texto, as suas caixas também são geradas automaticamente a partir do código-fonte LaTeX de artigos do arXiv, compilando cada artigo duas vezes, uma delas com as fórmulas coloridas, e comparando as páginas renderizadas. \preencher{Resultados principais: melhor modelo, mAP de fórmulas e tabelas, tempo por página e quanto os modelos perdem das fórmulas na linha.}
+\end{resumo}
+
+% =====================================================================
+\section{Introdução}\label{sec:intro}
+
+Ler um artigo científico exige lidar com termos técnicos, siglas e notação matemática. Leitores aumentados de artigos já mostram a definição de termos e símbolos no ponto em que aparecem \cite{head2021scholarphi}, e assistentes de leitura podem ir além, aprendendo com os cliques de cada pessoa quais termos ela tende a consultar. Para isso, porém, o leitor precisa saber em que tipo de elemento a pessoa clicou: um clique em uma palavra do texto corrido indica uma dúvida de vocabulário, enquanto um clique em uma fórmula indica uma dúvida de notação, e cliques em tabelas, títulos e legendas têm outros significados. Também precisa saber onde começa e termina cada seção. Em PDFs, essa estrutura não está disponível de forma confiável e precisa ser recuperada da imagem da página.
+
+A análise de leiaute de documentos trata esse problema como detecção de objetos: cada elemento da página é uma caixa com uma classe. Bases como a PubLayNet \cite{zhong2019publaynet}, a DocBank \cite{li2020docbank} e a DocLayNet \cite{pfitzmann2022doclaynet} permitem treinar detectores para essa tarefa. Dois pontos, no entanto, interessam diretamente a um assistente de leitura e são pouco explorados. O primeiro é o custo: o assistente deve funcionar em computadores e tablets comuns, sem GPU. O segundo são as fórmulas dentro da linha de texto, como ``seja $x \in \mathbb{R}$'', que são pequenas, misturadas ao texto e raramente anotadas nas bases públicas, mas que são justamente as que confundem um assistente que tenta sugerir palavras difíceis.
+
+Este trabalho responde a quatro perguntas:
+
+\begin{itemize}
+  \item[P1:] Qual detector encontra melhor fórmulas, tabelas e texto em páginas de artigos científicos: Faster R-CNN, YOLO ou RT-DETR?
+  \item[P2:] Qual deles é rápido o bastante para rodar sem GPU?
+  \item[P3:] Os modelos treinados na DocLayNet encontram as fórmulas dentro da linha, e quanto erram nelas em comparação com as fórmulas separadas do texto?
+  \item[P4:] Os rótulos de fórmulas gerados automaticamente a partir do LaTeX concordam com a conferência manual?
+\end{itemize}
+
+As contribuições são: \preencher{revisar depois dos resultados} (i) uma comparação de três famílias de detectores em artigos científicos, com precisão por classe e tempo sem GPU; (ii) um método simples para gerar automaticamente as caixas das fórmulas dentro da linha a partir do código-fonte LaTeX; e (iii) uma avaliação de quanto os detectores treinados em bases públicas perdem dessas fórmulas.
+
+% =====================================================================
+\section{Trabalhos Relacionados}\label{sec:relacionados}
+
+\textbf{Bases de leiaute.} A PubLayNet \cite{zhong2019publaynet} foi construída automaticamente a partir de artigos biomédicos, casando o XML com o PDF, e tem cinco classes. A DocBank \cite{li2020docbank} usa o código-fonte LaTeX de artigos do arXiv, colorindo cada tipo de elemento para obter os rótulos sem anotação manual, ideia que este trabalho aplica às fórmulas dentro da linha. A DocLayNet \cite{pfitzmann2022doclaynet} foi anotada manualmente, tem 11 classes e documentos de seis tipos, entre eles artigos científicos.
+
+\textbf{Detectores.} O Faster R-CNN \cite{ren2015faster} gera propostas de regiões e as classifica em dois estágios; com uma ResNet \cite{he2016resnet} e uma pirâmide de características \cite{lin2017fpn}, lida bem com objetos de tamanhos diferentes. O YOLO \cite{redmon2016yolo} faz a detecção em um único estágio e prioriza a velocidade. O DETR \cite{carion2020detr} trata a detecção como predição de um conjunto de caixas com um Transformer, sem propostas nem supressão de não máximos, e o RT-DETR \cite{zhao2024rtdetr} adapta essa ideia para tempo real.
+
+\preencher{Acrescentar trabalhos que compararam detectores na DocLayNet ou que trataram de fórmulas em documentos.}
+
+% =====================================================================
+\section{Dados}\label{sec:dados}
+
+\textbf{DocLayNet.} Foram usadas apenas as páginas de artigos científicos da DocLayNet \cite{pfitzmann2022doclaynet}, com as 11 classes originais. A Tabela~\ref{tab:dados} resume o subconjunto. \preencher{Explicar como o subconjunto foi sorteado e o tamanho final.}
+
+\begin{table}[H]
+\centering
+\caption{Subconjunto de artigos científicos da DocLayNet}\label{tab:dados}
+\small
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Classe} & \textbf{Treino} & \textbf{Validação} & \textbf{Teste} \\
+\hline
+Texto & \preencher{} & \preencher{} & \preencher{} \\
+Fórmula & \preencher{} & \preencher{} & \preencher{} \\
+Tabela & \preencher{} & \preencher{} & \preencher{} \\
+\preencher{demais classes} & & & \\
+\hline
+Páginas & \preencher{} & \preencher{} & \preencher{} \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Fórmulas a partir do LaTeX.} Para avaliar as fórmulas dentro da linha, o código-fonte de \preencher{N} artigos do arXiv foi compilado duas vezes. Na segunda compilação, toda fórmula dentro da linha é escrita em vermelho e toda fórmula separada do texto em azul. Como a cor não altera a posição de nenhum elemento, as duas versões têm o mesmo leiaute. As páginas das duas versões são renderizadas, e os pixels que ficaram vermelhos ou azuis na versão colorida, e não tinham essa cor na original, indicam as fórmulas; isso evita confundir as fórmulas com figuras ou textos que já eram coloridos. Os pixels próximos são agrupados em caixas por dilatação e componentes conexos. Os números das equações, que ficam na mesma linha das fórmulas separadas, e os limites de somatórios e integrais, que às vezes não recebem a cor, são tratados à parte. As caixas são gravadas sobre as páginas da versão original. \preencher{Número de páginas e de fórmulas obtidas, e uma figura com um exemplo.}
+
+% \begin{figure}[H]
+% \centering
+% \includegraphics[width=.8\textwidth]{figuras/exemplo_latex.png}
+% \caption{Caixas geradas automaticamente: vermelho, fórmulas na linha; azul, fórmulas separadas.}
+% \label{fig:latex}
+% \end{figure}
+
+% =====================================================================
+\section{Método}\label{sec:metodo}
+
+Os três detectores partem de pesos pré-treinados no COCO \cite{lin2014coco} e são ajustados no subconjunto da DocLayNet. O Faster R-CNN usa a ResNet-50 com FPN do torchvision; o YOLO e o RT-DETR usam a biblioteca Ultralytics \cite{ultralytics}. As páginas não são espelhadas no aumento de dados, já que o texto espelhado não ocorre em documentos reais. \preencher{Épocas, tamanho da imagem, tamanho do lote, otimizador e GPU usada.}
+
+A avaliação usa o mAP do COCO, com IoU de 0,5 a 0,95, por classe, calculado da mesma forma para os três modelos com o pycocotools. O tempo é medido por página, na GPU e na CPU, como mediana. Para a P3, a classe Fórmula prevista pelos modelos é comparada separadamente com as fórmulas dentro da linha e com as fórmulas separadas obtidas do LaTeX. Para a P4, uma amostra de \preencher{N} páginas é conferida manualmente por duas pessoas, e a concordância é medida por precisão, cobertura e F1, considerando que duas caixas concordam quando são da mesma classe e têm IoU de pelo menos 0,5.
+
+% =====================================================================
+\section{Resultados}\label{sec:resultados}
+
+\begin{table}[H]
+\centering
+\caption{Precisão por classe (AP) e tempo por página no teste da DocLayNet}\label{tab:resultados}
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \textbf{Faster R-CNN} & \textbf{YOLO} & \textbf{RT-DETR} \\
+\hline
+mAP@[.5:.95] & \preencher{} & \preencher{} & \preencher{} \\
+AP Fórmula & \preencher{} & \preencher{} & \preencher{} \\
+AP Tabela & \preencher{} & \preencher{} & \preencher{} \\
+AP Texto & \preencher{} & \preencher{} & \preencher{} \\
+\hline
+Tempo por página, GPU (s) & \preencher{} & \preencher{} & \preencher{} \\
+Tempo por página, CPU (s) & \preencher{} & \preencher{} & \preencher{} \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Fórmulas obtidas do LaTeX: AP da classe Fórmula prevista}\label{tab:latex}
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & \textbf{Faster R-CNN} & \textbf{YOLO} & \textbf{RT-DETR} \\
+\hline
+Fórmulas separadas do texto & \preencher{} & \preencher{} & \preencher{} \\
+Fórmulas dentro da linha & \preencher{} & \preencher{} & \preencher{} \\
+\hline
+\end{tabular}
+\end{table}
+
+\preencher{Descrever os resultados de cada pergunta, com exemplos de acertos e erros: fórmulas pequenas, tabelas sem borda, legendas confundidas com texto. Incluir a concordância da P4.}
+
+% =====================================================================
+\section{Discussão}\label{sec:discussao}
+
+\preencher{O que os resultados significam para um assistente de leitura: qual modelo escolher, se roda sem GPU, e o que fazer com as fórmulas dentro da linha. Limitações: um tipo de documento, artigos em inglês, amostra conferida pequena.}
+
+% =====================================================================
+\section{Conclusão}\label{sec:conclusao}
+
+\preencher{Responder às quatro perguntas em uma frase cada e indicar os próximos passos, como treinar com os rótulos do LaTeX e testar em artigos em português.}
+
+\bibliographystyle{sbc}
+\bibliography{referencias}
+
+\end{document}
