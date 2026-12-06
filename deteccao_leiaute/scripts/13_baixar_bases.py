@@ -2,7 +2,10 @@
 Passo 13: baixa as bases reais do Hugging Face.
 
   pmc     ChartDete-PMC2022: gráficos reais de artigos (PubMed Central) com as partes anotadas (COCO)
-  aclfig  ACL-Fig: figuras de artigos de 19 tipos (gráficos, diagramas, fotos, tabelas, mapas...)
+  aclfig  ACL-Fig: figuras de artigos de 19 tipos (gráficos, diagramas, fotos, tabelas, mapas...);
+          o acesso precisa ser aprovado pelos autores, o que pode demorar
+  scivqa  SciVQA: 3.000 figuras de artigos de computação (arXiv e ACL) com o tipo de cada uma,
+          acesso livre e licença MIT (permite uso comercial); organizada em pastas por tipo
 
 Por que pelo navegador não dá: a página do Hugging Face mostra os arquivos, mas a ACL-Fig é
 "gated" (é preciso aceitar as condições logada) e as bases vêm em vários arquivos. Pelo código
@@ -24,7 +27,7 @@ e os artigos; para o produto, só para avaliar.
 import argparse, json, os, zipfile, tarfile
 from pathlib import Path
 
-REPOS = {"pmc": "Pengyu965/ChartDete-PMC2022", "aclfig": "citeseerx/ACL-fig"}
+REPOS = {"pmc": "Pengyu965/ChartDete-PMC2022", "aclfig": "citeseerx/ACL-fig", "scivqa": "katebor/SciVQA"}
 
 
 def pegar_token():
@@ -79,6 +82,41 @@ def resumir(pasta):
         print(f"  CSV {csv.relative_to(pasta)}")
 
 
+def organizar_scivqa(pasta, minimo=15):
+    """Uma pasta por tipo de figura (train/val/test/<tipo>/), no formato que o passo 16 lê.
+    Figuras compostas ou com mais de um tipo ficam de fora; tipos com poucas figuras também."""
+    import collections
+    destino = pasta / "por_tipo"
+    if destino.exists():
+        return
+    imagens = {p.name: p for p in pasta.rglob("*.png")}
+    tipos, por_split = collections.Counter(), {}
+    for split, nome in (("train", "train"), ("validation", "val"), ("test", "test")):
+        arqs = sorted((pasta / "data").glob(f"{split}_*.json"))
+        if not arqs:
+            continue
+        linhas = json.loads(arqs[-1].read_text())
+        vistos = {}
+        for l in linhas:
+            t = str(l.get("figure_type", "")).strip().lower()
+            if not t or "," in t or str(l.get("compound", "")).lower() in ("true", "1"):
+                continue
+            vistos[l["image_file"]] = t
+        por_split[nome] = vistos
+        if nome == "train":
+            tipos.update(vistos.values())
+    validos = {t for t, n in tipos.items() if n >= minimo}
+    total = collections.Counter()
+    for nome, vistos in por_split.items():
+        for arq, t in vistos.items():
+            if t in validos and arq in imagens:
+                d = destino / nome / t.replace("/", "-")
+                d.mkdir(parents=True, exist_ok=True)
+                (d / arq).symlink_to(imagens[arq].resolve())
+                total[t] += 1
+    print(f"  SciVQA organizada em {destino}: {dict(total)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", nargs="+", choices=list(REPOS), default=list(REPOS))
@@ -93,13 +131,17 @@ def main():
         pasta = Path(a.saida) / base
         print(f"Baixando {REPOS[base]} para {pasta} ...")
         try:
-            snapshot_download(repo_id=REPOS[base], repo_type="dataset", local_dir=pasta, token=token)
+            # da SciVQA, só a versão atual (pasta data/); a pasta archived/ é a versão antiga da competição
+            filtro = ["data/*"] if base == "scivqa" else None
+            snapshot_download(repo_id=REPOS[base], repo_type="dataset", local_dir=pasta, token=token, allow_patterns=filtro)
         except Exception as e:
             print(f"  Não consegui baixar {base}: {e}")
             print("  Confira se aceitou as condições na página da base e se o token está certo.")
             falhas.append(base)
             continue
         extrair_compactados(pasta)
+        if base == "scivqa":
+            organizar_scivqa(pasta)
         resumir(pasta)
     if falhas:
         raise SystemExit(f"Não consegui baixar: {', '.join(falhas)}")

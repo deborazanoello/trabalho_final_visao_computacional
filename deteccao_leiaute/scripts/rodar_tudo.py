@@ -123,7 +123,7 @@ for nivel in ["sem_defeito", "sombra_leve", "sombra_forte", "corte_10", "corte_3
 # ## B6. Dados reais: baixar as bases (precisa de HF_TOKEN; veja o topo de 13_baixar_bases.py)
 
 # %%
-rodar("13_baixar_bases.py", "--base", "aclfig", "--saida", RAIZ / "bases_reais")
+rodar("13_baixar_bases.py", "--base", "scivqa", "--saida", RAIZ / "bases_reais")
 rodar("14_converter_pmc.py", "--hf", "Pengyu965/ChartDete-PMC2022", "--saida", RAIZ / "dados_pmc")
 
 # %% [markdown]
@@ -138,7 +138,7 @@ rodar("15_real_vs_sintetico.py", "--sint", GRAF, "--real", RAIZ / "dados_pmc",
 # ## B8. [GPU] Que tipo de figura é? (ACL-Fig, 19 tipos, com e sem gráficos sintéticos)
 
 # %%
-rodar("16_classificar_figuras.py", "--figuras", RAIZ / "bases_reais" / "aclfig", "--sint", GRAF,
+rodar("16_classificar_figuras.py", "--figuras", RAIZ / "bases_reais" / "scivqa" / "por_tipo", "--sint", GRAF,
       "--fracoes", 0.1, 0.25, 0.5, 1.0, "--n-sint", 200, "--epocas", 10, "--sementes", 0, 1, 2)
 
 # %% [markdown]
